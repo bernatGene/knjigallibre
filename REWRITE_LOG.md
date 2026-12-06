@@ -44,6 +44,8 @@ Cloud:
 - Model choice is parked for now.
 - Working picks: Silero `aidar` for RU, Kokoro `ff_siwis` for FR.
 - Both full books generated with these picks, one file per chapter, in `samples/book_*`.
+  - Roadside Picnic: 6.3 h of audio in 4.3 min.
+  - Le Petit Prince: 1.7 h of audio in 9.1 min.
 - Repo reset to a clean start on branch `rewrite.3`.
 - Old code stays on branch `rewrite.2`.
 - Old uncommitted changes are saved in tag `old-uncommitted-wip`.
