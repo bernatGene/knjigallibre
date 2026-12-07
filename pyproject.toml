@@ -1,0 +1,33 @@
+[project]
+name = "knjigallibre"
+version = "0.1.0"
+requires-python = ">=3.14"
+dependencies = [
+    "numpy",
+    "sounddevice",
+    "textual",
+]
+
+[project.scripts]
+knj = "knj.tui:main"
+
+[dependency-groups]
+align = [
+    "torch",
+    "torchaudio",
+    "uroman",
+]
+match = [
+    "sentence-transformers>=6.3.0",
+]
+
+[tool.ruff]
+line-length = 120
+
+[build-system]
+requires = ["uv_build>=0.9.18,<0.10"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "knj"
+module-root = ""
