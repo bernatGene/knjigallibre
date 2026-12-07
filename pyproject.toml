@@ -5,6 +5,7 @@ requires-python = ">=3.14"
 dependencies = [
     "numpy",
     "sounddevice",
+    "soundfile>=0.14.0",
     "textual",
 ]
 

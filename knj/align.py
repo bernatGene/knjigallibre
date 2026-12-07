@@ -7,6 +7,7 @@ usage: python -m knj.align BOOK_DIR  (aligns the chapters that have no timing fi
 """
 
 import math
+import subprocess
 import sys
 import time
 import unicodedata
@@ -21,7 +22,6 @@ import uroman
 
 from knj import book, timing
 from knj.doc import Doc
-from knj.player import decode
 
 BUNDLE = torchaudio.pipelines.MMS_FA
 HOP = 320  # samples per emission frame at 16 kHz
@@ -167,8 +167,10 @@ def fit(emission: torch.Tensor, tokens: list[list[int]]) -> tuple[np.ndarray, np
 
 
 def align(model, device: str, doc: Doc, audio: Path) -> timing.Timing:
-    samples, rate = decode(audio, BUNDLE.sample_rate)
-    wav = torch.from_numpy(samples.copy()).float() / 32768
+    rate = BUNDLE.sample_rate
+    cmd = ["ffmpeg", "-v", "error", "-i", str(audio), "-f", "s16le", "-ac", "1", "-ar", str(rate), "-"]
+    raw = subprocess.run(cmd, capture_output=True, check=True).stdout
+    wav = torch.from_numpy(np.frombuffer(raw, dtype=np.int16).copy()).float() / 32768
     emission = emissions(model, wav, device)
     tokens = BUNDLE.get_tokenizer()(romanize([doc.word(i) for i in range(len(doc.words))]))
     starts, ends, found = fit(emission, tokens)

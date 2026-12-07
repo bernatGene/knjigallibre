@@ -133,6 +133,21 @@ Measured speed (x realtime):
 - Fault test on part 1 (text removed, audio cut, audio replaced, intro and outro added): all other words keep their times.
 - Sample books give the same timings as before: median difference 0 ms.
 
+## 2026-12-07 streaming player, bookmark
+
+- The 7 s open was all ffmpeg decoding the whole chapter. Text, layout and timings take under 10 ms each.
+- Player now reads from the file while playing (`soundfile`, libsndfile). Nothing is held in memory.
+  - 1.5 h opus chapter: open 1 ms, seek 2.5 ms, samples identical to the ffmpeg decode the timings were made on.
+  - In the reader the chapter is on screen within 0.25 s. No sharding of audio or timings needed.
+  - Audio thread reads the file, UI thread seeks it, one lock between them. Callback takes 1 ms per 85 ms buffer.
+  - Output keeps the file's channels (was a mono downmix).
+- `.m4a` is no longer a chapter format: libsndfile does not read it. Convert on import.
+- ffmpeg is now only needed by `knj.align`.
+- Bookmark: `bookmark.json` in the book directory, `{chapter, word}` of the voice position.
+  - Saved on leaving the book and every 5 s when it changed.
+  - Opening a book resumes there, paused. The menu starts on the last read book.
+- Tested with a muted stream and by driving the TUI in tmux. Not listened to.
+
 ## Open
 
 - OmniVoice is too slow: about 8 h for a 10 h book.
@@ -141,10 +156,8 @@ Measured speed (x realtime):
 - Aligned starts are late by 30-65 ms. Fix in the aligner (snap to onset) or keep a lead offset.
 - Numbers are aligned as a wildcard. Not checked on number-heavy text.
 - Full books in `samples/book_*` have no chapter texts, so they are not playable. The generator should write book directories.
-- Reading position is not saved.
 - Translation approach (on device or free API) is the next discussion.
 - Translation matching works on one book (Russian). Not tried on French, and no review file or sidecar yet. Plan in `PLAN_TRANSLATION_MATCHING.md`.
-- A 1.5 h chapter takes about 7 s to open and 0.5 GB of memory: the player decodes the whole file.
 - Words without a pin next to a long insert can land inside it. Seen in the test with an intro before the title.
 - The reader does not show text that was not found any differently.
 - Fault tolerance is only tested with synthetic faults. No narration with real gaps tried yet.

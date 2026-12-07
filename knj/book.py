@@ -1,13 +1,14 @@
 """A book is a directory with a book.toml; its chapters are NAME.txt + NAME.<audio> pairs, in name order.
 
-NAME.timing.json next to them holds the word timings (written by knj.align).
+NAME.timing.json next to them holds the word timings (written by knj.align), bookmark.json the reading position.
 """
 
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
-AUDIO = (".m4a", ".wav", ".mp3", ".flac", ".ogg", ".opus")
+# what libsndfile reads
+AUDIO = (".wav", ".mp3", ".flac", ".ogg", ".opus")
 
 
 @dataclass
@@ -27,6 +28,10 @@ class Book:
     author: str
     lang: str
     chapters: list[Chapter]
+
+    @property
+    def bookmark(self) -> Path:
+        return self.path / "bookmark.json"
 
 
 def load(path: Path) -> Book:

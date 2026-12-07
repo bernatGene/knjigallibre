@@ -1,5 +1,6 @@
 """usage: knj [LIBRARY_DIR]  (default ./books)"""
 
+import json
 import sys
 from bisect import bisect_left, bisect_right
 from pathlib import Path
@@ -37,9 +38,10 @@ class Reader(Widget, can_focus=True):
         self.lead = 0.0
         self.pending_g = False
         self.status = ""
-        self.open(0)
+        self.mark = json.loads(book.bookmark.read_text()) if book.bookmark.exists() else {"chapter": 0, "word": 0}
+        self.open(min(self.mark["chapter"], len(book.chapters) - 1), word=self.mark["word"])
 
-    def open(self, index: int, play: bool = False) -> None:
+    def open(self, index: int, play: bool = False, word: int = 0) -> None:
         if not 0 <= index < len(self.book.chapters):
             return
         if self.player:
@@ -52,11 +54,21 @@ class Reader(Widget, can_focus=True):
         if chapter.timing.exists():
             self.timings.insert(0, timing.load(chapter.timing, self.doc))
         self.timing = self.timings[0]
-        self.voice = self.floor = self.cursor = self.top = self.col = 0
+        self.voice = self.floor = self.cursor = min(word, len(self.doc.words) - 1)
+        self.top = self.col = 0
         self.follow = True
+        if word:
+            self.player.seek(self.timing.starts[self.voice] - PREROLL)
         self.on_resize()
         if play:
             self.player.play()
+
+    def save(self) -> None:
+        mark = {"chapter": self.index, "word": self.voice}
+        if mark == self.mark:
+            return
+        self.mark = mark
+        self.book.bookmark.write_text(json.dumps(mark))
 
     # layout
 
@@ -296,8 +308,11 @@ class ReaderScreen(Screen):
     def on_mount(self) -> None:
         self.reader.focus()
         self.set_interval(1 / 30, self.reader.tick)
+        # so that a killed terminal loses a few seconds at most
+        self.set_interval(5, self.reader.save)
 
     def on_unmount(self) -> None:
+        self.reader.save()
         self.reader.player.close()
 
 
@@ -312,6 +327,12 @@ class Menu(Screen):
             yield Static(f"No books in {self.root.resolve()}\n\n{book.__doc__}", classes="empty")
         yield OptionList(*map(self.label, self.books))
         yield Static(" j/k move · enter open · q quit", classes="status")
+
+    def on_mount(self) -> None:
+        if not self.books:
+            return
+        read = [b.bookmark.stat().st_mtime if b.bookmark.exists() else 0 for b in self.books]
+        self.query_one(OptionList).highlighted = read.index(max(read))
 
     @staticmethod
     def label(b: book.Book) -> Text:
