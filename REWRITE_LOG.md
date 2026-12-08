@@ -148,6 +148,86 @@ Measured speed (x realtime):
   - Opening a book resumes there, paused. The menu starts on the last read book.
 - Tested with a muted stream and by driving the TUI in tmux. Not listened to.
 
+## 2026-12-08 translation in the TUI
+
+- Sidebar is a toggle, off by default. It shows the full sidecar text (the English) and advances with the main text.
+- Selecting a sentence or a word gives its translation as an overlay, or as a sub-window in the sidebar. Not decided which.
+  - Word: definition in the book's language plus a translation.
+- Sources: matched published edition first, machine translation precomputed at build time otherwise.
+- macOS APIs through one Swift helper (agreed): Translation, Dictionary, lemmatizer.
+- Apple Translation tested from a plain command-line process (macOS 26, throwaway probe, not in the repo).
+  - Works for ru and fr. Target must be `en-GB`: that is what is downloaded, plain `en` means US and fails.
+  - Whole Roadside Picnic (1508 paragraphs, 297k chars): 191 s. About 1,500 chars/s.
+  - Sentence by sentence costs the same time. 77 of 100 paragraphs come out identical to translating them whole.
+  - So: precompute per sentence, keyed by the sentence's word range. Sentences stay aligned, a paragraph is its sentences joined.
+  - A live call for one sentence: about 0.2 s warm, 1-18 s the first time a language pair is used.
+  - Two jobs at once stalled (seen once, ru batch plus a fr call). The helper must run one at a time.
+  - `highFidelity` and `lowLatency` gave identical output for ru to en-GB.
+  - Quality: literal. Meaning comes through, slang and idioms often do not ("спецовки" became "special products").
+- macOS dictionary tested (throwaway probe).
+  - A specific dictionary can be picked with the private functions, also one that is not active in Dictionary.app.
+  - Inflected Russian forms find their entry (хранилища, покойника, стоим, бьется). No lemmatizer needed for that.
+  - On this Mac: Russian and Russian-English are downloaded. French (Multidictionnaire, Oxford-Hachette) are not.
+  - Apple's lemmatizer works for fr and ru but makes mistakes (стоим as стоить). Fallback only.
+- Sentence selection with a published edition: the edition is only matched by paragraph. Show the machine translation of the sentence, and the edition's paragraph next to it.
+
+## 2026-12-08 build step, translation in the reader
+
+- `python -m knj.build BOOK_DIR` prepares a book from what is in its directory. Steps, each skipped when already done:
+  - timings (was `knj.align`, still works alone),
+  - the published translation named in `book.toml` (`edition = "NAME.txt"`, a text file in the book directory),
+  - machine translation of every sentence.
+- A step that cannot run (missing dependency group, language not downloaded) is reported and the others still run.
+- Sidecars per chapter: `NAME.edition.json` (paragraphs) and `NAME.mt.json` (sentences). Same format: word ranges and their text, tied to the text by its hash.
+  - The reader ignores a sidecar made for another text.
+- The edition is matched over all chapters as one text, then cut per chapter. Paragraphs without a match fall back to machine translation.
+- `book.toml` has `target` for the language to translate into. Default `en`.
+- macOS helper: `knj/helper.swift`, built on first use by `knj/lookup.py`. JSON lines over a pipe, one request at a time.
+  - `en` means whichever English is downloaded.
+  - Dictionaries are chosen by their languages, not by name. First the ones enabled in Dictionary.app.
+  - A bilingual dictionary holds both directions. For French words that are also English words ("pour", "on") it returned the English entry. Fixed by reading the direction from the entry markup. This only works for the Oxford dictionaries.
+  - Up to 3 entries per word (avions: avion, avoir).
+- Reader:
+  - `tab` toggles the sidebar. The current stretch is bright, the rest dim, and it stays on the row of the cursor.
+  - `s` translates the sentence under the cursor, `d` looks up the word, `v` selects words and `s` translates them.
+  - The answer is an overlay on the half of the screen away from the cursor. `j`/`k` scroll it, any other key closes it.
+  - A sentence shows its machine translation and, when there is an edition, the edition's paragraph.
+  - A word shows the bilingual entry and the definition in the book's language. Machine translation only when no dictionary translates it.
+  - Lookups run in a worker thread. A late answer to an earlier lookup is dropped.
+- Sentence text now includes its punctuation the right way round (`Doc.cut`): closing quotes stay with their sentence, also the French ` »`.
+- Built: `books/ru_picnic_arestovich` (Bormashenko 2012 plus machine translation) and the French sample books (machine translation).
+  - Roadside Picnic: 2 min 46 s in all. Edition about 40 s, 1498 of 1500 paragraphs found. Machine translation about 2 min for 5,213 sentences.
+  - A second run does nothing and takes under 0.1 s.
+- Checked: missing edition file, language pair not downloaded, text changed after the build. Each is reported or rebuilt, nothing crashes.
+- Tested by driving the reader in tmux. Not read through by a person yet.
+
+## 2026-12-08 Le Petit Prince full book
+
+- Book entry: `books/fr_petit_prince_kokoro_ff_siwis/`. Dedication plus 27 chapters, audio from `samples/book_fr_petit_prince_kokoro_ff_siwis/`.
+  - Audio converted m4a to opus 48k, 39 MB.
+  - Text split from `texts/st_exupery_le_petit_prince.txt` by a one-off script, not in the repo. No chapter headings, as in the audio.
+  - Paragraphs cut by a page break are joined, like the ch. 1 sample. Line-end hyphens joined unless a clitic or a known compound.
+- No published translation: machine translation only.
+- Single-chapter sample books removed from `books/`. Their recordings stay in `samples/`.
+- Build: 3 min 12 s in all. 92 of 15,219 words not found, single short words, plus one run of spelled-out numbers in ch. 13.
+
+## 2026-12-08 sync bug, shortcuts
+
+- Reported: the highlight was suddenly more than a paragraph off the audio, also after seeking. Reopening the book fixed it.
+- Cause: `t`, left over from the sync test, swapped the aligned timings for the letter-count guess.
+  - One press reproduces all of it (about 55 words off). Not proven that it was pressed, nothing else reproduces it.
+- Ruled out: libsndfile seeks (4000 random seeks land on the exact samples), the player clock, every other key (random keys, muted).
+- Removed from the reader: `t`, the `+`/`-` offset, the guessed timings (`timing.interpolate`), the debug fields in the status bar.
+- A chapter has one timing, the one in its file. A book that is not fully aligned does not open, the menu says how to build it.
+- Keys are one table, `Reader.commands`: key, name, action. Nothing is bound anywhere else.
+- `:` opens the command palette, which lists that table. Typing narrows it, enter runs the command.
+- Changed keys: `K` looks up the word (was `d`), `]]` and `[[` change chapter (were `]` and `[`). `e` and `^` are gone.
+- Arrows still move the audio by sentence and paragraph.
+- The key that closes a popup is no longer also run as a command.
+- Status bar: title, chapter, time, then hints for the main keys.
+- Proposed, not decided: one object that owns the player and the timing and only speaks word indices.
+- Tested by driving the reader in tmux with the output muted. Not used by a person yet.
+
 ## Open
 
 - OmniVoice is too slow: about 8 h for a 10 h book.
@@ -155,9 +235,10 @@ Measured speed (x realtime):
 - Silero pace: `rate="slow"` works (about 23% longer audio). Not listened to yet.
 - Aligned starts are late by 30-65 ms. Fix in the aligner (snap to onset) or keep a lead offset.
 - Numbers are aligned as a wildcard. Not checked on number-heavy text.
-- Full books in `samples/book_*` have no chapter texts, so they are not playable. The generator should write book directories.
-- Translation approach (on device or free API) is the next discussion.
-- Translation matching works on one book (Russian). Not tried on French, and no review file or sidecar yet. Plan in `PLAN_TRANSLATION_MATCHING.md`.
+- Roadside Picnic full book in `samples/book_*` has no chapter texts, so it is not playable. The generator should write book directories.
+- Translation matching works on one book (Russian). Not tried on French, no review file yet. Plan in `PLAN_TRANSLATION_MATCHING.md`.
+- Sentences are split at every `.`, `!`, `?`, so `— Привет! — сказал он.` is two. Each half is translated alone.
+- `q` pressed twice quickly in a book leaves a blank screen (both screens are popped). `ctrl+q` gets out.
 - Words without a pin next to a long insert can land inside it. Seen in the test with an intro before the title.
 - The reader does not show text that was not found any differently.
 - Fault tolerance is only tested with synthetic faults. No narration with real gaps tried yet.

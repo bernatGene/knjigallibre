@@ -45,16 +45,3 @@ def load(path: Path, doc: Doc) -> Timing:
         [w[3] / 1000 for w in data["words"]],
         [tuple(r) for r in data.get("unmatched", [])],
     )
-
-
-def interpolate(doc: Doc, duration: float) -> Timing:
-    """No-alignment baseline: spread words over the audio by letter count plus punctuation pauses."""
-    marks = [0.0]
-    for i, (start, end) in enumerate(doc.words):
-        marks.append(marks[-1] + end - start)
-        next_start = doc.words[i + 1][0] if i + 1 < len(doc.words) else len(doc.text)
-        gap = doc.text[end:next_start]
-        pause = 8 if "\n" in gap else 6 if any(c in gap for c in ".!?…") else 2 if any(c in gap for c in ",;:") else 0
-        marks.append(marks[-1] + pause)
-    scale = duration / marks[-1]
-    return Timing("interp", [m * scale for m in marks[0:-1:2]], [m * scale for m in marks[1::2]])

@@ -180,10 +180,10 @@ def align(model, device: str, doc: Doc, audio: Path) -> timing.Timing:
     return timing.Timing("mms_fa", (starts * frame).tolist(), (ends * frame).tolist(), unmatched)
 
 
-def main() -> None:
+def run(path: Path) -> None:
     device = "mps" if torch.backends.mps.is_available() else "cpu"
     model = BUNDLE.get_model(with_star=True).to(device).eval()
-    for chapter in book.load(Path(sys.argv[1])).chapters:
+    for chapter in book.load(path).chapters:
         if chapter.timing.exists():
             continue
         doc = Doc.load(chapter.text)
@@ -211,6 +211,10 @@ def main() -> None:
                 print(
                     f"  audio not in the text: {result.ends[i]:.0f}s to {result.starts[i + 1]:.0f}s, after {doc.word(i)!r}"
                 )
+
+
+def main() -> None:
+    run(Path(sys.argv[1]))
 
 
 if __name__ == "__main__":

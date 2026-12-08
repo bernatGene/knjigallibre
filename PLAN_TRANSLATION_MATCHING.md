@@ -7,6 +7,10 @@
 - `knj/match.py`: paragraph matcher for a whole book, tried on Roadside Picnic (see Section 3 and 5).
   - Run: `uv run --group match python -m knj.match SOURCE.txt TARGET.txt OUT.json`
   - Result: `texts/picnic_ru_en.match.json` (paragraph index ranges and scores).
+- `knj/build.py`: matches the edition named in `book.toml` to the book's chapters and writes the sidecars (Section 4).
+  - Run: `uv run --group match python -m knj.build BOOK_DIR`
+  - Done for `books/ru_picnic_arestovich` with Bormashenko 2012.
+- The reader shows it: sidebar, and next to the machine translation of a selected sentence.
 - Usable from the word sync work:
   - `knj/doc.py`: text as words, with sentence and paragraph starts as word indices.
   - Sidecar convention: `NAME.timing.json` next to the chapter, tied to the text by a hash.
@@ -20,11 +24,11 @@
 
 ### In Progress / Next Steps
 
-1. Get the English text of Le Petit Prince into `texts/`. (Roadside Picnic is done.)
-2. Clean the French text into paragraphs, then run the matcher on it unchanged.
-3. Write a side-by-side review file for both books.
-4. Judge the result by eye. Decide if it is good enough to build the sidebar on.
-5. Write the sidecar against source word indices.
+Le Petit Prince uses machine translation for now (decided 2026-12-08), so the French steps are parked.
+
+1. Read Roadside Picnic with the sidebar on and note wrong pairings.
+2. Parked: English text of Le Petit Prince into `texts/`, clean the French into paragraphs, run the matcher unchanged.
+3. Parked: side-by-side review file, low scores first.
 
 ---
 
@@ -75,15 +79,18 @@ Find out if a published English edition can be matched to the French or Russian 
 
 ### Section 4: Output
 
-**Current:** `OUT.json` with the pairings as paragraph index ranges and scores.
+**Current:**
+- `knj.match` alone writes `OUT.json` with the pairings as paragraph index ranges and scores.
+- `knj.build` writes a sidecar per chapter, `NAME.edition.json`, same idea as the timing file:
+  - ranges of source word indices mapped to the English text,
+  - the name of the edition and its language,
+  - the hash of the source text. A sidecar made for another text is ignored by the reader.
+- The edition is a text file in the book directory, named after the edition, and set as `edition` in `book.toml`.
+- All chapters are matched as one text, then the result is cut per chapter.
+- A paragraph without a match gets no range. The reader shows the machine translation there, in italics.
 **Next:**
 - For the test: one review file per book, source paragraph next to the matched English, with the score. Low scores first.
-- For the app later: a sidecar per chapter, `NAME.en.json`, same idea as the timing file:
-  - ranges of source word indices mapped to the English text,
-  - which edition it came from,
-  - the hash of the source text.
-- Showing it in the TUI (the sidebar) is not part of this plan.
-**Files:** `knj/match.py`, `books/*/NAME.en.json`
+**Files:** `knj/build.py`, `knj/translation.py`, `books/*/NAME.edition.json`
 
 ### Section 5: Evaluation
 
@@ -110,7 +117,7 @@ Find out if a published English edition can be matched to the French or Russian 
 - When two source paragraphs match one English paragraph, show the whole English paragraph for both?
 - Is paragraph the right unit to show, or the page?
 - LaBSE or a newer multilingual embedding model? Only worth comparing if LaBSE falls short.
-- Machine translation as the fallback when no edition exists: same sidecar format, separate plan.
+- Machine translation as the fallback when no edition exists: done, same sidecar format (`NAME.mt.json`, one range per sentence).
 
 ## Success Criteria
 
@@ -119,4 +126,4 @@ Find out if a published English edition can be matched to the French or Russian 
 - [ ] Every wrong match in the sample was flagged as low score.
 - [ ] Extra material in the English edition is skipped, not matched to something.
 - [ ] A whole book is matched in under a minute, locally.
-- [ ] The result is stored against source word indices, per chapter.
+- [x] The result is stored against source word indices, per chapter.

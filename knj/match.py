@@ -13,6 +13,8 @@ from pathlib import Path
 import numpy as np
 from sentence_transformers import SentenceTransformer
 
+MODEL = "sentence-transformers/LaBSE"
+
 
 def paragraphs(raw: str) -> list[str]:
     lines = raw.splitlines()
@@ -134,8 +136,7 @@ def match(xs: dict, ys: dict, skip: float = 0.01, stay: float = 0.5, merged: flo
 
 def main() -> None:
     source, target, out = map(Path, sys.argv[1:4])
-    name = "sentence-transformers/LaBSE"
-    model = SentenceTransformer(name)
+    model = SentenceTransformer(MODEL)
     src = paragraphs(source.read_text(encoding="utf-8"))
     tgt = paragraphs(target.read_text(encoding="utf-8"))
     t0 = time.perf_counter()
@@ -143,7 +144,7 @@ def main() -> None:
     t1 = time.perf_counter()
     beads, middle = match(x, y)
     t2 = time.perf_counter()
-    data = {"model": name, "source": str(source), "target": str(target), "middle": middle, "beads": beads}
+    data = {"model": MODEL, "source": str(source), "target": str(target), "middle": middle, "beads": beads}
     out.write_text(json.dumps(data))
     shapes = Counter((s1 - s0, t1 - t0) for s0, s1, t0, t1, score in beads if score is not None)
     print(f"{len(src)} x {len(tgt)} paragraphs, embedded in {t1 - t0:.1f}s, matched in {t2 - t1:.1f}s")

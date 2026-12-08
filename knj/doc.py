@@ -3,6 +3,8 @@ from pathlib import Path
 
 WORD = re.compile(r"\w+(?:[’'\-]\w+)*")
 SENTENCE_GAP = re.compile(r"[.!?…\n]")
+# the end of a sentence with what closes it, as in «...!» or the French « ... ! »
+SENTENCE_END = re.compile(r"[.!?…][^\w\s]*(?:\s+[»”])*")
 
 
 def reflow(raw: str) -> str:
@@ -39,6 +41,19 @@ class Doc:
     def word(self, i: int) -> str:
         start, end = self.words[i]
         return self.text[start:end]
+
+    def cut(self, i: int) -> int:
+        """Where the text from word i on begins: text[cut(a):cut(b)] is words a..b with their punctuation."""
+        if i >= len(self.words):
+            return len(self.text)
+        if i == 0:
+            return 0
+        before, start = self.words[i - 1][1], self.starts[i]
+        line = self.text.rfind("\n", before, start)
+        if line >= 0:
+            return line + 1
+        end = SENTENCE_END.search(self.text, before, start)
+        return end.end() if end else start
 
     def layout(self, width: int) -> list[tuple[int, int]]:
         """Wrap into display lines as char spans; (n, n) is a blank line between paragraphs."""
